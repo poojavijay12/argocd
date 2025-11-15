@@ -7,7 +7,7 @@ on:
 env:
   PROJECT_ID: your-project
   REGION: us-central1
-  REPOSITORY: frontend-repo
+  REPOSITORY: fastapi-repo
   IMAGE_NAME: frontend
   K8S_MANIFEST_PATH: k8s/deployment.yaml
 
