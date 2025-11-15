@@ -16,35 +16,58 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
 
-    - name: Set up Node
+    - name: Use Node.js 18
       uses: actions/setup-node@v4
       with:
         node-version: 18
 
-    - run: npm ci
-    - run: npm run build
+    - name: Cache node modules and npm cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.npm
+          node_modules
+        key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') || hashFiles('**/package.json') }}
+        restore-keys: |
+          ${{ runner.os }}-node-
+
+    - name: Install dependencies
+      run: |
+        # if you have peer-dep issues, consider adding --legacy-peer-deps
+        npm install --no-audit --no-fund
+
+    - name: Build
+      run: npm run build
 
     - name: Authenticate to GCP
+      env:
+        GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
       run: |
-        echo "${{ secrets.GCP_SA_KEY }}" > key.json
+        echo "$GCP_SA_KEY" > key.json
         gcloud auth activate-service-account --key-file=key.json
         gcloud config set project $PROJECT_ID
         gcloud auth configure-docker ${REGION}-docker.pkg.dev
+        rm -f key.json
 
     - name: Build & Push Image
+      id: build_push
       run: |
-        TAG=$(date +%s)
-        IMAGE=${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:$TAG
-        echo "IMAGE=$IMAGE" >> $GITHUB_ENV
+        TAG=${{ github.sha }}
+        IMAGE=${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:${TAG}
+        echo "IMAGE=${IMAGE}" >> $GITHUB_ENV
         docker build -t $IMAGE .
         docker push $IMAGE
 
     - name: Update Kubernetes Manifest
+      env:
+        IMAGE: ${{ env.IMAGE }}
       run: |
         sed -i "s|IMAGE_GOES_HERE|$IMAGE|g" $K8S_MANIFEST_PATH
         git config user.email "actions@github.com"
         git config user.name "GitHub Actions"
         git add $K8S_MANIFEST_PATH
-        git commit -m "Deploy $IMAGE" || true
-        git push
+        git commit -m "chore: deploy $IMAGE" || echo "no changes to commit"
+        git push origin HEAD:main
