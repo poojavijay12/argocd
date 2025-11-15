@@ -14,6 +14,6 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: IMAGE_GOES_HERE
+        image: us-central1-docker.pkg.dev/pooja3134/fastapi-repo/frontend:0007efd6e78e28b597fe28a97de8cc0dd4488a42
         ports:
         - containerPort: 80
