@@ -5,11 +5,12 @@ on:
     branches: [ "main" ]
 
 env:
-  PROJECT_ID: your-project
+  PROJECT_ID: pooja3134
   REGION: us-central1
   REPOSITORY: fastapi-repo
   IMAGE_NAME: frontend
   K8S_MANIFEST_PATH: k8s/deployment.yaml
+
 
 jobs:
   build-deploy:
