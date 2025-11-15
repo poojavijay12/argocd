@@ -65,10 +65,13 @@ jobs:
     - name: Update Kubernetes Manifest
       env:
         IMAGE: ${{ env.IMAGE }}
+        K8S_MANIFEST_PATH: ${{ env.K8S_MANIFEST_PATH }}
       run: |
         sed -i "s|IMAGE_GOES_HERE|$IMAGE|g" $K8S_MANIFEST_PATH
         git config user.email "actions@github.com"
         git config user.name "GitHub Actions"
         git add $K8S_MANIFEST_PATH
         git commit -m "chore: deploy $IMAGE" || echo "no changes to commit"
+        # set remote to use PAT for authentication (works cross-repo if PAT has access)
+        git remote set-url origin https://x-access-token:${{ secrets.GITHUB_PAT }}@github.com/${{ github.repository }}
         git push origin HEAD:main
