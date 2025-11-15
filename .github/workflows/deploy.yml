@@ -1,0 +1,50 @@
+name: Deploy React App
+
+on:
+  push:
+    branches: [ "main" ]
+
+env:
+  PROJECT_ID: your-project
+  REGION: us-central1
+  REPOSITORY: frontend-repo
+  IMAGE_NAME: frontend
+  K8S_MANIFEST_PATH: k8s/deployment.yaml
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: 18
+
+    - run: npm ci
+    - run: npm run build
+
+    - name: Authenticate to GCP
+      run: |
+        echo "${{ secrets.GCP_SA_KEY }}" > key.json
+        gcloud auth activate-service-account --key-file=key.json
+        gcloud config set project $PROJECT_ID
+        gcloud auth configure-docker ${REGION}-docker.pkg.dev
+
+    - name: Build & Push Image
+      run: |
+        TAG=$(date +%s)
+        IMAGE=${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:$TAG
+        echo "IMAGE=$IMAGE" >> $GITHUB_ENV
+        docker build -t $IMAGE .
+        docker push $IMAGE
+
+    - name: Update Kubernetes Manifest
+      run: |
+        sed -i "s|IMAGE_GOES_HERE|$IMAGE|g" $K8S_MANIFEST_PATH
+        git config user.email "actions@github.com"
+        git config user.name "GitHub Actions"
+        git add $K8S_MANIFEST_PATH
+        git commit -m "Deploy $IMAGE" || true
+        git push
